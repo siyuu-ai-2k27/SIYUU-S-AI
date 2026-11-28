@@ -14,6 +14,7 @@ const logoutBtn = document.getElementById("logoutBtn");
 const sidebar = document.getElementById("historySidebar");
 const toggleSidebarBtn = document.getElementById("toggleSidebarBtn");
 const newChatBtn = document.getElementById("newChatBtn");
+const clearAllHistoryBtn = document.getElementById("clearAllHistoryBtn");
 const userBadge = document.getElementById("userBadge");
 const historyList = document.getElementById("historyList");
 
@@ -33,7 +34,7 @@ const imageEditModeCheckbox = document.getElementById("imageEditModeCheckbox");
 let currentUser = null;
 let chats = [];
 let activeChatId = null;
-let pendingImage = null; // { base64, mimeType, dataUrl, name }
+let pendingImage = null;
 
 function loadState() {
   try {
@@ -103,7 +104,6 @@ function openNewChatPage() {
   saveChats();
   renderHistoryList();
 
-  // ওয়েলকাম স্ক্রিন লুকিয়ে নতুন চ্যাট পেজ খোলা
   welcomeView.classList.add("hidden");
   chatThreadView.classList.remove("hidden");
   chatThreadView.classList.remove("fade-in");
@@ -125,6 +125,16 @@ function openExistingChat(chatId) {
   }
 }
 
+function deleteChatById(chatId) {
+  chats = chats.filter((c) => c.id !== chatId);
+  saveChats();
+  if (activeChatId === chatId) {
+    showWelcomeScreen();
+  } else {
+    renderHistoryList();
+  }
+}
+
 function renderHistoryList() {
   historyList.innerHTML = "";
   if (chats.length === 0) {
@@ -136,15 +146,30 @@ function renderHistoryList() {
   }
 
   chats.forEach((chat) => {
-    const li = document.createElement("li");
-    li.className = `history-item ${chat.id === activeChatId ? "active" : ""}`;
-    li.textContent = chat.title || "নতুন চ্যাট";
-    li.addEventListener("click", () => openExistingChat(chat.id));
-    historyList.appendChild(li);
+    const row = document.createElement("li");
+    row.className = "history-item-row";
+
+    const titleBtn = document.createElement("div");
+    titleBtn.className = `history-item ${chat.id === activeChatId ? "active" : ""}`;
+    titleBtn.textContent = chat.title || "নতুন চ্যাট";
+    titleBtn.addEventListener("click", () => openExistingChat(chat.id));
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "history-del-btn";
+    delBtn.title = "ডিলিট করুন";
+    delBtn.textContent = "🗑️";
+    delBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      deleteChatById(chat.id);
+    });
+
+    row.appendChild(titleBtn);
+    row.appendChild(delBtn);
+    historyList.appendChild(row);
   });
 }
 
-// [click](https://...) ফরম্যাটকে নিরাপদ HTML অ্যানকরে রূপান্তর
 function formatRichText(text) {
   const escaped = text
     .replace(/&/g, "&amp;")
@@ -208,6 +233,12 @@ newChatBtn.addEventListener("click", () => {
   openNewChatPage();
 });
 
+clearAllHistoryBtn?.addEventListener("click", () => {
+  chats = [];
+  saveChats();
+  showWelcomeScreen();
+});
+
 document.querySelectorAll(".chip-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     messageInput.value = btn.dataset.prompt || "";
@@ -250,7 +281,6 @@ chatForm.addEventListener("submit", async (e) => {
   const text = messageInput.value.trim();
   if (!text && !pendingImage) return;
 
-  // প্রথম মেসেজ পাঠালে ওয়েলকাম ভিউ থেকে নতুন চ্যাট পেজে যাবে এবং হিস্ট্রিতে সেভ হবে
   if (!activeChatId) {
     openNewChatPage();
   }
@@ -280,7 +310,6 @@ chatForm.addEventListener("submit", async (e) => {
   renderHistoryList();
   renderMessages(chatObj.messages);
 
-  // অস্থায়ী দ্রুত লোডিং বাবল
   const typingRow = document.createElement("div");
   typingRow.className = "msg-row assistant";
   typingRow.innerHTML = `<div class="msg-bubble">⚡ দ্রুত উত্তর তৈরি হচ্ছে...</div>`;
@@ -338,4 +367,4 @@ chatForm.addEventListener("submit", async (e) => {
 loadState();
 if (currentUser) {
   showApp();
-}
+    }
