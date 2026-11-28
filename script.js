@@ -1,6 +1,7 @@
 const STORAGE_KEYS = {
-  USER: "siyuu_ai_user_v2",
-  CHATS: "siyuu_ai_chats_v2"
+  USER: "siyuu_ai_user_v3",
+  CHATS: "siyuu_ai_chats_v3",
+  ACTIVE_CHAT: "siyuu_ai_active_chat_v3"
 };
 
 const loginScreen = document.getElementById("loginScreen");
@@ -40,14 +41,30 @@ function loadState() {
   try {
     currentUser = JSON.parse(localStorage.getItem(STORAGE_KEYS.USER) || "null");
     chats = JSON.parse(localStorage.getItem(STORAGE_KEYS.CHATS) || "[]");
+    activeChatId = localStorage.getItem(STORAGE_KEYS.ACTIVE_CHAT) || null;
   } catch {
     currentUser = null;
     chats = [];
+    activeChatId = null;
   }
 }
 
 function saveChats() {
-  localStorage.setItem(STORAGE_KEYS.CHATS, JSON.stringify(chats));
+  try {
+    localStorage.setItem(STORAGE_KEYS.CHATS, JSON.stringify(chats));
+    if (activeChatId) {
+      localStorage.setItem(STORAGE_KEYS.ACTIVE_CHAT, activeChatId);
+    } else {
+      localStorage.removeItem(STORAGE_KEYS.ACTIVE_CHAT);
+    }
+  } catch {
+    // বড় ইমেজের কারণে localStorage ফুল হলে ইমেজ ছাড়া সেভ করার চেষ্টা করবে
+    const lightweightChats = chats.map((c) => ({
+      ...c,
+      messages: c.messages.map((m) => ({ role: m.role, text: m.text }))
+    }));
+    localStorage.setItem(STORAGE_KEYS.CHATS, JSON.stringify(lightweightChats));
+  }
 }
 
 async function sendLoginNotification(user) {
@@ -62,9 +79,7 @@ async function sendLoginNotification(user) {
         timestamp: new Date().toISOString()
       })
     });
-  } catch {
-    // নেটওয়ার্ক সমস্যা হলেও লগইন আটকাবে না
-  }
+  } catch {}
 }
 
 async function handleLogin(name, email, provider) {
@@ -80,11 +95,18 @@ function showApp() {
   appShell.classList.remove("hidden");
   userBadge.textContent = `${currentUser.name} (${currentUser.email})`;
   renderHistoryList();
-  showWelcomeScreen();
+
+  const savedChat = chats.find((c) => c.id === activeChatId);
+  if (savedChat && savedChat.messages.length > 0) {
+    openExistingChat(savedChat.id);
+  } else {
+    showWelcomeScreen();
+  }
 }
 
 function showWelcomeScreen() {
   activeChatId = null;
+  saveChats();
   welcomeView.classList.remove("hidden");
   chatThreadView.classList.add("hidden");
   chatThreadView.innerHTML = "";
@@ -106,9 +128,6 @@ function openNewChatPage() {
 
   welcomeView.classList.add("hidden");
   chatThreadView.classList.remove("hidden");
-  chatThreadView.classList.remove("fade-in");
-  void chatThreadView.offsetWidth;
-  chatThreadView.classList.add("fade-in");
   chatThreadView.innerHTML = "";
 }
 
@@ -116,6 +135,7 @@ function openExistingChat(chatId) {
   const found = chats.find((c) => c.id === chatId);
   if (!found) return;
   activeChatId = found.id;
+  saveChats();
   welcomeView.classList.add("hidden");
   chatThreadView.classList.remove("hidden");
   renderHistoryList();
@@ -127,10 +147,12 @@ function openExistingChat(chatId) {
 
 function deleteChatById(chatId) {
   chats = chats.filter((c) => c.id !== chatId);
-  saveChats();
   if (activeChatId === chatId) {
+    activeChatId = null;
+    saveChats();
     showWelcomeScreen();
   } else {
+    saveChats();
     renderHistoryList();
   }
 }
@@ -184,7 +206,8 @@ function formatRichText(text) {
 
 function renderMessages(messages) {
   chatThreadView.innerHTML = "";
-  messages.forEach((m) => {
+  (messages || []).forEach((m) => {
+    if (!m || (!m.text && !m.imageDataUrl)) return;
     const row = document.createElement("div");
     row.className = `msg-row ${m.role}`;
 
@@ -235,6 +258,7 @@ newChatBtn.addEventListener("click", () => {
 
 clearAllHistoryBtn?.addEventListener("click", () => {
   chats = [];
+  activeChatId = null;
   saveChats();
   showWelcomeScreen();
 });
@@ -312,7 +336,7 @@ chatForm.addEventListener("submit", async (e) => {
 
   const typingRow = document.createElement("div");
   typingRow.className = "msg-row assistant";
-  typingRow.innerHTML = `<div class="msg-bubble">⚡ দ্রুত উত্তর তৈরি হচ্ছে...</div>`;
+  typingRow.innerHTML = `<div class="msg-bubble">🤔thinking...</div>`;
   chatThreadView.appendChild(typingRow);
   chatThreadView.scrollTop = chatThreadView.scrollHeight;
 
@@ -324,7 +348,7 @@ chatForm.addEventListener("submit", async (e) => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         message: text,
-        history: chatObj.messages.slice(-7, -1),
+        history: chatObj.messages.slice(-5, -1),
         imageBase64: attachedImg?.base64 || null,
         imageMimeType: attachedImg?.mimeType || "image/png",
         mode: isImageEdit ? "image-edit" : "chat"
@@ -367,4 +391,4 @@ chatForm.addEventListener("submit", async (e) => {
 loadState();
 if (currentUser) {
   showApp();
-    }
+      }
