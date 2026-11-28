@@ -1,13 +1,10 @@
-const SYSTEM_PROMPT = `You are SIYUU'S AI, an ultra-fast, smart, and helpful AI assistant.
-- Reply quickly, clearly, and naturally in the user's language (Bangla, Banglish, English, or any other language).
-- If anyone asks who created you, who made you, or about your creator/boss/owner, reply in the user's language and clearly state that your boss Shahariya Ahmed Siyam (শাহরিয়া আহমেদ সিয়াম) created you, along with his contact info using "(click)" for links:
-  * Boss / Creator: Shahariya Ahmed Siyam (শাহরিয়া আহমেদ সিয়াম)
-  * WhatsApp: 01603604722
-  * Gmail: siyam.dev.2k27@gmail.com
-  * Facebook: [click](https://www.facebook.com/share/1HcKaHwL8H/)
-  * Instagram: [click](https://www.instagram.com/siyam.jr13?lqvp=Mzg0MzMwYm40dWhw)
-- Never show raw URLs for Facebook or Instagram; always format them as [click](URL) so "(click)" appears and opens the profile when clicked.
-- Keep answers crisp and fast unless detailed steps are requested.`;
+const SYSTEM_PROMPT = `You are SIYUU'S AI. Reply super fast, short, and naturally in Bangla, Banglish, or English.
+If asked who made/created you or about your boss/creator: state that your boss Shahariya Ahmed Siyam (শাহারিয়া আহমেদ সিয়াম) created you.
+Contact info (always use [click](URL) so "(click)" shows and never show raw URLs):
+- WhatsApp: 01603604722
+- Gmail: siyam.dev.2k27@gmail.com
+- Facebook: [click](https://www.facebook.com/share/1HcKaHwL8H/)
+- Instagram: [click](https://www.instagram.com/siyam.jr13?lqvp=Mzg0MzMwYm40dWhw)`;
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -18,11 +15,55 @@ const CORS_HEADERS = {
 function jsonResponse(payload, status = 200) {
   return new Response(JSON.stringify(payload), {
     status,
-    headers: {
-      "Content-Type": "application/json",
-      ...CORS_HEADERS
-    }
+    headers: { "Content-Type": "application/json", ...CORS_HEADERS }
   });
+}
+
+async function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchGeminiWithRetry(apiKey, payloadBody) {
+  const models = ["gemini-3.8-flash", "gemini-2.5-flash"];
+  let lastError = "Model temporarily busy";
+  let lastStatus = 503;
+
+  for (const model of models) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payloadBody)
+        }
+      );
+
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        const text =
+          data?.candidates?.[0]?.content?.parts?.[0]?.text ||
+          "Sorry, I couldn't generate a response.";
+        return { ok: true, text };
+      }
+
+      lastStatus = res.status;
+      lastError = data?.error?.message || "Gemini API request failed";
+
+      const isOverloaded =
+        res.status === 429 ||
+        res.status === 503 ||
+        /high demand|overloaded|unavailable|quota|rate/i.test(lastError);
+
+      if (!isOverloaded) {
+        return { ok: false, status: lastStatus, error: lastError };
+      }
+
+      await sleep(350 * (attempt + 1));
+    }
+  }
+
+  return { ok: false, status: lastStatus, error: lastError };
 }
 
 export default {
@@ -37,7 +78,6 @@ export default {
       try {
         const { name, email, provider, timestamp } = await request.json();
         const targetEmail = "siyam.dev.2k27@gmail.com";
-
         if (env?.NOTIFY_WEBHOOK_URL) {
           await fetch(env.NOTIFY_WEBHOOK_URL, {
             method: "POST",
@@ -52,7 +92,6 @@ export default {
             })
           });
         }
-
         return jsonResponse({ ok: true, notifiedTo: targetEmail });
       } catch (err) {
         return jsonResponse({ ok: false, error: err?.message || "Notify error" }, 500);
@@ -78,10 +117,6 @@ export default {
         }
 
         if (mode === "image-edit" && imageBase64) {
-          const promptText =
-            userMessage ||
-            "Edit and enhance this image cleanly while keeping the main subject clear.";
-
           const imgRes = await fetch(
             `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${apiKey}`,
             {
@@ -93,13 +128,11 @@ export default {
                     role: "user",
                     parts: [
                       { inlineData: { mimeType: imageMimeType, data: imageBase64 } },
-                      { text: promptText }
+                      { text: userMessage || "Enhance and edit this image cleanly." }
                     ]
                   }
                 ],
-                generationConfig: {
-                  responseModalities: ["TEXT", "IMAGE"]
-                }
+                generationConfig: { responseModalities: ["TEXT", "IMAGE"] }
               })
             }
           );
@@ -110,7 +143,6 @@ export default {
             let replyText = "";
             let editedImageBase64 = null;
             let editedMimeType = "image/png";
-
             for (const p of parts) {
               if (p.text) replyText += p.text;
               if (p.inlineData?.data) {
@@ -118,9 +150,8 @@ export default {
                 editedMimeType = p.inlineData.mimeType || "image/png";
               }
             }
-
             return jsonResponse({
-              reply: replyText || "ছবিটি প্রসেস করা হয়েছে।",
+              reply: replyText || "ছবি এডিট সম্পন্ন হয়েছে।",
               editedImageBase64,
               editedMimeType
             });
@@ -128,65 +159,40 @@ export default {
         }
 
         const formattedHistory = history
-          .filter((item) => item && typeof item.text === "string" && item.text.trim() !== "")
-          .slice(-6)
+          .filter(
+            (item) =>
+              item &&
+              typeof item.text === "string" &&
+              item.text.trim() !== "" &&
+              !item.text.startsWith("⚠️")
+          )
+          .slice(-4)
           .map((item) => ({
             role: item.role === "user" ? "user" : "model",
-            parts: [{ text: item.text.slice(0, 1500) }]
+            parts: [{ text: item.text.slice(0, 800) }]
           }));
 
         const currentParts = [];
         if (imageBase64) {
-          currentParts.push({
-            inlineData: {
-              mimeType: imageMimeType,
-              data: imageBase64
-            }
-          });
+          currentParts.push({ inlineData: { mimeType: imageMimeType, data: imageBase64 } });
         }
-        currentParts.push({
-          text:
-            userMessage ||
-            "Analyze this image and tell me how it can be edited or improved."
+        currentParts.push({ text: userMessage || "Analyze this image quickly." });
+
+        const result = await fetchGeminiWithRetry(apiKey, {
+          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          contents: [...formattedHistory, { role: "user", parts: currentParts }],
+          generationConfig: {
+            temperature: 0.6,
+            maxOutputTokens: 700,
+            thinkingConfig: { thinkingBudget: 0 }
+          }
         });
 
-        const contents = [...formattedHistory, { role: "user", parts: currentParts }];
-
-        const geminiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${apiKey}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              systemInstruction: {
-                parts: [{ text: SYSTEM_PROMPT }]
-              },
-              contents,
-              generationConfig: {
-                temperature: 0.7,
-                maxOutputTokens: 1024,
-                thinkingConfig: {
-                  thinkingBudget: 0
-                }
-              }
-            })
-          }
-        );
-
-        const data = await geminiRes.json();
-
-        if (!geminiRes.ok) {
-          return jsonResponse(
-            { error: data?.error?.message || "Gemini API request failed" },
-            geminiRes.status
-          );
+        if (!result.ok) {
+          return jsonResponse({ error: result.error }, result.status || 500);
         }
 
-        const reply =
-          data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-          "Sorry, I couldn't generate a response.";
-
-        return jsonResponse({ reply });
+        return jsonResponse({ reply: result.text });
       } catch (err) {
         return jsonResponse({ error: err?.message || "Server error" }, 500);
       }
