@@ -1,317 +1,341 @@
-const UNLIMITED_MODE = true;
-const DAILY_LIMIT = Infinity;
+const STORAGE_KEYS = {
+  USER: "siyuu_ai_user_v2",
+  CHATS: "siyuu_ai_chats_v2"
+};
 
-const authScreen = document.getElementById("authScreen");
+const loginScreen = document.getElementById("loginScreen");
 const appShell = document.getElementById("appShell");
-const loginForm = document.getElementById("loginForm");
-const loginName = document.getElementById("loginName");
-const loginEmail = document.getElementById("loginEmail");
-const guestBtn = document.getElementById("guestBtn");
+const gmailLoginForm = document.getElementById("gmailLoginForm");
+const loginNameInput = document.getElementById("loginNameInput");
+const loginEmailInput = document.getElementById("loginEmailInput");
+const quickGuestBtn = document.getElementById("quickGuestBtn");
 const logoutBtn = document.getElementById("logoutBtn");
 
-const sidebar = document.getElementById("sidebar");
-const backdrop = document.getElementById("backdrop");
-const menuBtn = document.getElementById("menuBtn");
-const closeSidebarBtn = document.getElementById("closeSidebarBtn");
+const sidebar = document.getElementById("historySidebar");
+const toggleSidebarBtn = document.getElementById("toggleSidebarBtn");
 const newChatBtn = document.getElementById("newChatBtn");
+const userBadge = document.getElementById("userBadge");
 const historyList = document.getElementById("historyList");
 
-const userLabel = document.getElementById("userLabel");
-const welcomeHeading = document.getElementById("welcomeHeading");
-const limitText = document.getElementById("limitText");
-const limitFill = document.getElementById("limitFill");
-const headerLimitBadge = document.getElementById("headerLimitBadge");
-
-const chat = document.getElementById("chat");
 const welcomeView = document.getElementById("welcomeView");
+const chatThreadView = document.getElementById("chatThreadView");
 const chatForm = document.getElementById("chatForm");
-const messageInput = document.getElementById("message");
+const messageInput = document.getElementById("messageInput");
 const sendBtn = document.getElementById("sendBtn");
 
+const imageInput = document.getElementById("imageInput");
+const imagePreviewBar = document.getElementById("imagePreviewBar");
+const previewThumb = document.getElementById("previewThumb");
+const previewFileName = document.getElementById("previewFileName");
+const removeImageBtn = document.getElementById("removeImageBtn");
+const imageEditModeCheckbox = document.getElementById("imageEditModeCheckbox");
+
 let currentUser = null;
-let sessions = [];
-let activeSessionId = null;
-let isSending = false;
+let chats = [];
+let activeChatId = null;
+let pendingImage = null; // { base64, mimeType, dataUrl, name }
 
-function getStorageKey(suffix) {
-  const userKey = currentUser ? encodeURIComponent(currentUser.id) : "guest";
-  return `siyuu_ai_${userKey}_${suffix}`;
-}
-
-function getUsageCount() {
-  const raw = localStorage.getItem(getStorageKey("total_usage"));
-  return Number(raw) || 0;
-}
-
-function incrementUsageCount() {
-  const nextCount = getUsageCount() + 1;
-  localStorage.setItem(getStorageKey("total_usage"), String(nextCount));
-  updateLimitUI();
-}
-
-function updateLimitUI() {
-  const used = getUsageCount();
-  if (UNLIMITED_MODE || !Number.isFinite(DAILY_LIMIT)) {
-    limitText.textContent = `${used} sent • Unlimited`;
-    limitFill.style.width = "100%";
-    headerLimitBadge.textContent = "Unlimited";
+function loadState() {
+  try {
+    currentUser = JSON.parse(localStorage.getItem(STORAGE_KEYS.USER) || "null");
+    chats = JSON.parse(localStorage.getItem(STORAGE_KEYS.CHATS) || "[]");
+  } catch {
+    currentUser = null;
+    chats = [];
   }
 }
 
-function saveSessions() {
-  localStorage.setItem(getStorageKey("sessions"), JSON.stringify(sessions));
+function saveChats() {
+  localStorage.setItem(STORAGE_KEYS.CHATS, JSON.stringify(chats));
 }
 
-function createNewSession() {
-  const id = `chat_${Date.now()}`;
-  const newSession = {
-    id,
-    title: "New Chat",
-    messages: []
-  };
-  sessions.unshift(newSession);
-  activeSessionId = id;
-  saveSessions();
-  renderHistory();
-  renderActiveChat();
-}
-
-function loadUserData() {
-  const rawSessions = localStorage.getItem(getStorageKey("sessions"));
-  sessions = [];
-  if (rawSessions) {
-    try {
-      sessions = JSON.parse(rawSessions) || [];
-    } catch {
-      sessions = [];
-    }
+async function sendLoginNotification(user) {
+  try {
+    await fetch("/api/notify-login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: user.name,
+        email: user.email,
+        provider: user.provider,
+        timestamp: new Date().toISOString()
+      })
+    });
+  } catch {
+    // নেটওয়ার্ক সমস্যা হলেও লগইন আটকাবে না
   }
-
-  if (sessions.length === 0) {
-    createNewSession();
-  } else {
-    activeSessionId = sessions[0].id;
-    renderHistory();
-    renderActiveChat();
-  }
-  updateLimitUI();
 }
 
-function setUser(user) {
-  currentUser = user;
-  localStorage.setItem("siyuu_ai_current_user", JSON.stringify(user));
+async function handleLogin(name, email, provider) {
+  currentUser = { name, email, provider };
+  localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(currentUser));
+  await sendLoginNotification(currentUser);
+  showApp();
+}
 
-  authScreen.classList.add("hidden");
+function showApp() {
+  loginScreen.classList.remove("active");
+  loginScreen.classList.add("hidden");
   appShell.classList.remove("hidden");
-
-  userLabel.textContent = user.name;
-  welcomeHeading.textContent = `Hello, ${user.name}!`;
-
-  loadUserData();
+  userBadge.textContent = `${currentUser.name} (${currentUser.email})`;
+  renderHistoryList();
+  showWelcomeScreen();
 }
 
-function logout() {
-  localStorage.removeItem("siyuu_ai_current_user");
-  currentUser = null;
-  appShell.classList.add("hidden");
-  authScreen.classList.remove("hidden");
+function showWelcomeScreen() {
+  activeChatId = null;
+  welcomeView.classList.remove("hidden");
+  chatThreadView.classList.add("hidden");
+  chatThreadView.innerHTML = "";
+  renderHistoryList();
 }
 
-function openSidebar() {
-  sidebar.classList.add("open");
-  backdrop.classList.remove("hidden");
+function openNewChatPage() {
+  const newId = "chat_" + Date.now();
+  const newChat = {
+    id: newId,
+    title: "নতুন চ্যাট",
+    messages: [],
+    createdAt: Date.now()
+  };
+  chats.unshift(newChat);
+  activeChatId = newId;
+  saveChats();
+  renderHistoryList();
+
+  // ওয়েলকাম স্ক্রিন লুকিয়ে নতুন চ্যাট পেজ খোলা
+  welcomeView.classList.add("hidden");
+  chatThreadView.classList.remove("hidden");
+  chatThreadView.classList.remove("fade-in");
+  void chatThreadView.offsetWidth;
+  chatThreadView.classList.add("fade-in");
+  chatThreadView.innerHTML = "";
 }
 
-function closeSidebar() {
-  sidebar.classList.remove("open");
-  backdrop.classList.add("hidden");
+function openExistingChat(chatId) {
+  const found = chats.find((c) => c.id === chatId);
+  if (!found) return;
+  activeChatId = found.id;
+  welcomeView.classList.add("hidden");
+  chatThreadView.classList.remove("hidden");
+  renderHistoryList();
+  renderMessages(found.messages);
+  if (window.innerWidth <= 768) {
+    sidebar.classList.remove("open");
+  }
 }
 
-function getActiveSession() {
-  return sessions.find((s) => s.id === activeSessionId) || sessions[0];
-}
-
-function renderHistory() {
+function renderHistoryList() {
   historyList.innerHTML = "";
-  sessions.forEach((session) => {
-    const item = document.createElement("div");
-    item.className = `history-item ${session.id === activeSessionId ? "active" : ""}`;
-
-    const label = document.createElement("span");
-    label.textContent = session.title || "New Chat";
-    label.addEventListener("click", () => {
-      activeSessionId = session.id;
-      renderHistory();
-      renderActiveChat();
-      closeSidebar();
-    });
-
-    const delBtn = document.createElement("button");
-    delBtn.type = "button";
-    delBtn.className = "del-chat";
-    delBtn.textContent = "🗑";
-    delBtn.title = "Delete chat";
-    delBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      sessions = sessions.filter((s) => s.id !== session.id);
-      if (sessions.length === 0) {
-        createNewSession();
-      } else {
-        if (activeSessionId === session.id) {
-          activeSessionId = sessions[0].id;
-        }
-        saveSessions();
-        renderHistory();
-        renderActiveChat();
-      }
-    });
-
-    item.appendChild(label);
-    item.appendChild(delBtn);
-    historyList.appendChild(item);
-  });
-}
-
-function appendMessageElement(text, role) {
-  const el = document.createElement("div");
-  el.className = `message ${role === "user" ? "user-message" : "ai-message"}`;
-  el.textContent = text;
-  chat.appendChild(el);
-  chat.scrollTop = chat.scrollHeight;
-  return el;
-}
-
-function renderActiveChat() {
-  const session = getActiveSession();
-  chat.innerHTML = "";
-
-  if (!session || session.messages.length === 0) {
-    chat.appendChild(welcomeView);
-    welcomeView.classList.remove("hidden");
+  if (chats.length === 0) {
+    const empty = document.createElement("li");
+    empty.className = "history-item";
+    empty.textContent = "এখনো কোনো চ্যাট হিস্ট্রি নেই";
+    historyList.appendChild(empty);
     return;
   }
 
-  welcomeView.classList.add("hidden");
-  session.messages.forEach((msg) => {
-    appendMessageElement(msg.text, msg.role);
+  chats.forEach((chat) => {
+    const li = document.createElement("li");
+    li.className = `history-item ${chat.id === activeChatId ? "active" : ""}`;
+    li.textContent = chat.title || "নতুন চ্যাট";
+    li.addEventListener("click", () => openExistingChat(chat.id));
+    historyList.appendChild(li);
   });
 }
 
-async function sendPrompt(text) {
-  if (!text || isSending) return;
+// [click](https://...) ফরম্যাটকে নিরাপদ HTML অ্যানকরে রূপান্তর
+function formatRichText(text) {
+  const escaped = text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 
-  const session = getActiveSession();
-  if (!session) return;
+  return escaped
+    .replace(/\[click\]\((https?:\/\/[^\s)]+)\)/gi, '<a class="click-link" href="$1" target="_blank" rel="noopener noreferrer">(click)</a>')
+    .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+    .replace(/\n/g, "<br>");
+}
 
-  welcomeView.classList.add("hidden");
-  if (welcomeView.parentNode !== chat) {
-    chat.prepend(welcomeView);
+function renderMessages(messages) {
+  chatThreadView.innerHTML = "";
+  messages.forEach((m) => {
+    const row = document.createElement("div");
+    row.className = `msg-row ${m.role}`;
+
+    if (m.imageDataUrl) {
+      const img = document.createElement("img");
+      img.src = m.imageDataUrl;
+      img.className = "msg-image";
+      row.appendChild(img);
+    }
+
+    const bubble = document.createElement("div");
+    bubble.className = "msg-bubble";
+    bubble.innerHTML = formatRichText(m.text || "");
+    row.appendChild(bubble);
+
+    chatThreadView.appendChild(row);
+  });
+  chatThreadView.scrollTop = chatThreadView.scrollHeight;
+}
+
+gmailLoginForm.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = loginNameInput.value.trim();
+  const email = loginEmailInput.value.trim();
+  if (!name || !email) return;
+  handleLogin(name, email, "Gmail");
+});
+
+quickGuestBtn.addEventListener("click", () => {
+  handleLogin("Guest User", "guest@gmail.com", "Quick Gmail");
+});
+
+logoutBtn.addEventListener("click", () => {
+  localStorage.removeItem(STORAGE_KEYS.USER);
+  currentUser = null;
+  appShell.classList.add("hidden");
+  loginScreen.classList.remove("hidden");
+  loginScreen.classList.add("active");
+});
+
+toggleSidebarBtn.addEventListener("click", () => {
+  sidebar.classList.toggle("open");
+});
+
+newChatBtn.addEventListener("click", () => {
+  openNewChatPage();
+});
+
+document.querySelectorAll(".chip-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    messageInput.value = btn.dataset.prompt || "";
+    if (btn.dataset.mode === "image-edit") {
+      imageInput.click();
+    } else {
+      chatForm.requestSubmit();
+    }
+  });
+});
+
+imageInput.addEventListener("change", () => {
+  const file = imageInput.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const dataUrl = String(reader.result || "");
+    const base64 = dataUrl.split(",")[1] || "";
+    pendingImage = {
+      base64,
+      mimeType: file.type || "image/png",
+      dataUrl,
+      name: file.name
+    };
+    previewThumb.src = dataUrl;
+    previewFileName.textContent = file.name;
+    imagePreviewBar.classList.remove("hidden");
+  };
+  reader.readAsDataURL(file);
+});
+
+removeImageBtn.addEventListener("click", () => {
+  pendingImage = null;
+  imageInput.value = "";
+  imagePreviewBar.classList.add("hidden");
+});
+
+chatForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = messageInput.value.trim();
+  if (!text && !pendingImage) return;
+
+  // প্রথম মেসেজ পাঠালে ওয়েলকাম ভিউ থেকে নতুন চ্যাট পেজে যাবে এবং হিস্ট্রিতে সেভ হবে
+  if (!activeChatId) {
+    openNewChatPage();
   }
 
-  if (session.messages.length === 0) {
-    session.title = text.slice(0, 28) + (text.length > 28 ? "..." : "");
+  const chatObj = chats.find((c) => c.id === activeChatId);
+  if (!chatObj) return;
+
+  const attachedImg = pendingImage;
+  const isImageEdit = Boolean(attachedImg && imageEditModeCheckbox.checked);
+
+  if (chatObj.messages.length === 0) {
+    chatObj.title = (text || attachedImg?.name || "নতুন চ্যাট").slice(0, 32);
   }
 
-  session.messages.push({ role: "user", text });
-  saveSessions();
-  renderHistory();
-  appendMessageElement(text, "user");
+  chatObj.messages.push({
+    role: "user",
+    text: text || "[ছবি পাঠানো হয়েছে]",
+    imageDataUrl: attachedImg?.dataUrl || null
+  });
 
   messageInput.value = "";
-  messageInput.style.height = "auto";
+  pendingImage = null;
+  imageInput.value = "";
+  imagePreviewBar.classList.add("hidden");
 
-  const thinkingEl = appendMessageElement("SIYUU'S AI is thinking...", "ai");
-  isSending = true;
+  saveChats();
+  renderHistoryList();
+  renderMessages(chatObj.messages);
+
+  // অস্থায়ী দ্রুত লোডিং বাবল
+  const typingRow = document.createElement("div");
+  typingRow.className = "msg-row assistant";
+  typingRow.innerHTML = `<div class="msg-bubble">⚡ দ্রুত উত্তর তৈরি হচ্ছে...</div>`;
+  chatThreadView.appendChild(typingRow);
+  chatThreadView.scrollTop = chatThreadView.scrollHeight;
+
   sendBtn.disabled = true;
 
   try {
-    const historyPayload = session.messages.slice(-10);
-
-    const response = await fetch("/api/chat", {
+    const res = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         message: text,
-        history: historyPayload
+        history: chatObj.messages.slice(-7, -1),
+        imageBase64: attachedImg?.base64 || null,
+        imageMimeType: attachedImg?.mimeType || "image/png",
+        mode: isImageEdit ? "image-edit" : "chat"
       })
     });
 
-    const data = await response.json();
+    const data = await res.json();
+    typingRow.remove();
 
-    if (!response.ok) {
-      thinkingEl.textContent = data.error || "Something went wrong while contacting SIYUU'S AI.";
-      return;
+    if (!res.ok) {
+      chatObj.messages.push({
+        role: "assistant",
+        text: `⚠️ Error: ${data?.error || "Request failed"}`
+      });
+    } else {
+      const editedUrl = data?.editedImageBase64
+        ? `data:${data.editedMimeType || "image/png"};base64,${data.editedImageBase64}`
+        : null;
+
+      chatObj.messages.push({
+        role: "assistant",
+        text: data?.reply || "No response",
+        imageDataUrl: editedUrl
+      });
     }
-
-    const replyText = data.reply || "No response received.";
-    thinkingEl.textContent = replyText;
-
-    session.messages.push({ role: "ai", text: replyText });
-    saveSessions();
-    incrementUsageCount();
-  } catch {
-    thinkingEl.textContent = "Network error: please check your connection and try again.";
+  } catch (err) {
+    typingRow.remove();
+    chatObj.messages.push({
+      role: "assistant",
+      text: `⚠️ Network error: ${err?.message || "Failed to connect"}`
+    });
   } finally {
-    isSending = false;
     sendBtn.disabled = false;
-    chat.scrollTop = chat.scrollHeight;
+    saveChats();
+    renderHistoryList();
+    renderMessages(chatObj.messages);
   }
+});
+
+loadState();
+if (currentUser) {
+  showApp();
 }
-
-loginForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const name = loginName.value.trim();
-  const email = loginEmail.value.trim().toLowerCase();
-  if (!name || !email) return;
-  setUser({ id: email, name, email });
-});
-
-guestBtn.addEventListener("click", () => {
-  setUser({ id: "guest_user", name: "Guest", email: "" });
-});
-
-logoutBtn.addEventListener("click", () => {
-  closeSidebar();
-  logout();
-});
-
-menuBtn.addEventListener("click", openSidebar);
-closeSidebarBtn.addEventListener("click", closeSidebar);
-backdrop.addEventListener("click", closeSidebar);
-newChatBtn.addEventListener("click", () => {
-  createNewSession();
-  closeSidebar();
-});
-
-document.querySelectorAll(".quick-card").forEach((card) => {
-  card.addEventListener("click", () => {
-    const prompt = card.getAttribute("data-prompt");
-    if (prompt) sendPrompt(prompt);
-  });
-});
-
-chatForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  sendPrompt(messageInput.value.trim());
-});
-
-messageInput.addEventListener("input", () => {
-  messageInput.style.height = "auto";
-  messageInput.style.height = `${Math.min(messageInput.scrollHeight, 120)}px`;
-});
-
-messageInput.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !e.shiftKey) {
-    e.preventDefault();
-    sendPrompt(messageInput.value.trim());
-  }
-});
-
-const savedUser = localStorage.getItem("siyuu_ai_current_user");
-if (savedUser) {
-  try {
-    setUser(JSON.parse(savedUser));
-  } catch {
-    authScreen.classList.remove("hidden");
-  }
-                              }
