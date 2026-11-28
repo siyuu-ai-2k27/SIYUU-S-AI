@@ -1,129 +1,107 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="bn">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#08070d" />
-  <title>SIYUU'S AI</title>
+  <title>SIYUU'S AI — Neon Studio</title>
   <link rel="stylesheet" href="style.css" />
 </head>
-<body>
-  <!-- Login Modal / Screen -->
-  <div id="authScreen" class="auth-screen">
-    <div class="auth-card">
-      <div class="auth-badge">✦ SIYUU'S AI</div>
-      <h1>Welcome to SIYUU'S AI</h1>
-      <p>Sign in to save your chat history and track your daily AI usage limit.</p>
+<body class="neon-dark">
+  <!-- ১. লগইন স্ক্রিন (লিঙ্ক ওপেন করলেই প্রথমে আসবে) -->
+  <section id="loginScreen" class="screen active login-screen">
+    <div class="auth-card glass-pop">
+      <div class="neon-badge">SIYUU'S AI • v2.0</div>
+      <h1 class="glow-title">স্বাগতম SIYUU'S AI-তে</h1>
+      <p class="subtitle">শুরু করতে আপনার Gmail দিয়ে লগইন করুন। প্রতিটি লগইন অ্যালার্ট <b>siyam.dev.2k27@gmail.com</b>-এ পাঠানো হবে।</p>
 
-      <form id="loginForm" class="auth-form">
-        <label>
-          <span>Your Name</span>
-          <input id="loginName" type="text" placeholder="e.g. Siyuu" required />
-        </label>
-        <label>
-          <span>Email Address</span>
-          <input id="loginEmail" type="email" placeholder="siyuu@example.com" required />
-        </label>
-        <button type="submit" class="btn-primary">Continue to SIYUU'S AI</button>
+      <form id="gmailLoginForm" class="auth-form">
+        <input type="text" id="loginNameInput" placeholder="আপনার নাম (যেমন: Siyam)" required />
+        <input type="email" id="loginEmailInput" placeholder="আপনার Gmail (example@gmail.com)" required />
+        <button type="submit" class="btn-neon primary-btn">
+          <span>Gmail দিয়ে লগইন করুন</span>
+        </button>
       </form>
 
-      <button id="guestBtn" type="button" class="btn-secondary">Continue as Guest</button>
+      <div class="divider"><span>অথবা</span></div>
+      <button id="quickGuestBtn" type="button" class="btn-ghost">
+        দ্রুত গেস্ট হিসেবে লগইন করুন
+      </button>
     </div>
-  </div>
+  </section>
 
-  <!-- Main App -->
-  <div id="appShell" class="app hidden">
-    <!-- Sidebar for Chat History -->
-    <aside id="sidebar" class="sidebar">
+  <!-- ২. মূল অ্যাপ ও চ্যাট হিস্ট্রি শেল -->
+  <div id="appShell" class="app-shell hidden">
+    <aside id="historySidebar" class="sidebar">
       <div class="sidebar-top">
-        <div class="brand">
-          <span class="logo-orb">✦</span>
-          <div>
-            <h2>SIYUU'S AI</h2>
-            <small id="userLabel">Guest</small>
-          </div>
+        <div class="brand-mini">
+          <span class="dot-pulse"></span>
+          <span>SIYUU'S AI</span>
         </div>
-        <button id="closeSidebarBtn" class="icon-btn" type="button" aria-label="Close menu">✕</button>
+        <button id="newChatBtn" class="btn-neon small-btn">+ নতুন চ্যাট</button>
       </div>
 
-      <button id="newChatBtn" class="btn-primary full-width" type="button">+ New Chat</button>
+      <div class="user-pill" id="userBadge">User</div>
 
-      <div class="history-section">
-        <div class="history-title">Chat History</div>
-        <div id="historyList" class="history-list"></div>
-      </div>
+      <div class="history-section-title">চ্যাট হিস্ট্রি</div>
+      <ul id="historyList" class="history-list"></ul>
 
       <div class="sidebar-footer">
-        <div class="limit-box">
-          <div class="limit-row">
-            <span>Daily Limit</span>
-            <strong id="limitText">0 / 25</strong>
-          </div>
-          <div class="limit-bar">
-            <div id="limitFill" class="limit-fill"></div>
-          </div>
-        </div>
-        <button id="logoutBtn" class="btn-secondary full-width" type="button">Switch Account / Logout</button>
+        <button id="logoutBtn" class="btn-ghost danger-text">লগআউট</button>
       </div>
     </aside>
 
-    <div id="backdrop" class="backdrop hidden"></div>
-
-    <!-- Main Content -->
-    <div class="main-col">
+    <main class="main-stage">
       <header class="topbar">
-        <div class="topbar-left">
-          <button id="menuBtn" class="icon-btn" type="button" aria-label="Open history">☰</button>
-          <div>
-            <span class="title-row">SIYUU'S AI <span class="pro-pill">Multi-Lang</span></span>
-            <p class="subtitle">Problem Solver • Bangla & Global Languages</p>
-          </div>
-        </div>
-        <div class="topbar-right">
-          <span id="headerLimitBadge" class="limit-pill">25 left</span>
+        <button id="toggleSidebarBtn" class="icon-btn" title="History">☰</button>
+        <div class="header-info">
+          <span class="header-title">SIYUU'S AI</span>
+          <span class="status-tag">Ultra Fast • Pic Edit • Unlimited</span>
         </div>
       </header>
 
-      <main id="chat" class="chat-area">
-        <div id="welcomeView" class="welcome">
-          <div class="energy-core">✦</div>
-          <h1 id="welcomeHeading">Hello, Siyuu!</h1>
-          <p>Ask anything in Bangla, Banglish, English, or any language—I will help solve problems step by step.</p>
-
-          <div class="quick-grid">
-            <button class="quick-card" type="button" data-prompt="আমার একটি কোডিং বা পড়াশোনার সমস্যা ধাপে ধাপে সমাধান করে দাও।">
-              <strong>Problem Solver</strong>
-              <span>Step-by-step fixes & explanations</span>
-            </button>
-            <button class="quick-card" type="button" data-prompt="Write a clean study & project plan for me in Bangla and English.">
-              <strong>Smart Planner</strong>
-              <span>Study, coding & daily workflows</span>
-            </button>
-            <button class="quick-card" type="button" data-prompt="Translate and explain this concept clearly in simple Bangla.">
-              <strong>All Languages</strong>
-              <span>Bangla, English & global languages</span>
-            </button>
-            <button class="quick-card" type="button" data-prompt="Give me specific tips to debug a web app error fast.">
-              <strong>Specific Help</strong>
-              <span>Targeted answers without fluff</span>
-            </button>
-          </div>
+      <!-- মেসেজ দেওয়ার আগের ইন্ট্রো/হোম ভিউ -->
+      <div id="welcomeView" class="welcome-view fade-in">
+        <div class="hero-orb"></div>
+        <h2 class="hero-heading">আমি SIYUU'S AI — একদম ফাস্ট ও স্মার্ট</h2>
+        <p class="hero-desc">
+          যেকোনো প্রশ্ন করুন, বাংলা বা বাংলিশে কথা বলুন, অথবা ছবি আপলোড করে এডিট করুন। প্রথম মেসেজ পাঠালেই নতুন চ্যাট পেজ খুলে যাবে এবং হিস্ট্রিতে সেভ হবে।
+        </p>
+        <div class="quick-prompts">
+          <button class="chip-btn" data-prompt="তোমাকে কে বানিয়েছে?">তোমাকে কে বানিয়েছে?</button>
+          <button class="chip-btn" data-prompt="একটি সুন্দর নিয়ন ল্যান্ডিং পেজের কোড দাও">নিয়ন কোড লিখো</button>
+          <button class="chip-btn" data-mode="image-edit" data-prompt="এই ছবিটিকে আরও শার্প ও নিয়ন স্টাইলে এডিট করে দাও">ছবি এডিট মোড</button>
         </div>
-      </main>
+      </div>
 
-      <footer class="composer-wrap">
-        <form id="chatForm" class="composer">
+      <!-- মেসেজ পাঠানোর পর নতুন চ্যাট পেজ ভিউ -->
+      <div id="chatThreadView" class="chat-thread hidden"></div>
+
+      <!-- নিচের ইনপুট বার ও ছবি এডিট অ্যাটাচমেন্ট -->
+      <div class="composer-wrap">
+        <div id="imagePreviewBar" class="image-preview-bar hidden">
+          <img id="previewThumb" alt="Selected preview" />
+          <div class="preview-meta">
+            <span id="previewFileName">image.png</span>
+            <label class="mode-toggle">
+              <input type="checkbox" id="imageEditModeCheckbox" checked />
+              <span>Pic Edit Mode</span>
+            </label>
+          </div>
+          <button id="removeImageBtn" type="button" class="icon-btn">✕</button>
+        </div>
+
+        <form id="chatForm" class="composer-form">
+          <label for="imageInput" class="icon-btn attach-btn" title="ছবি আপলোড করুন">🖼️</label>
+          <input type="file" id="imageInput" accept="image/*" class="hidden" />
           <textarea
-            id="message"
+            id="messageInput"
             rows="1"
-            placeholder="Message SIYUU'S AI in any language..."
-            required
+            placeholder="এখানে লিখুন... (মেসেজ পাঠালেই নতুন পেজ ও হিস্ট্রিতে সেভ হবে)"
           ></textarea>
-          <button id="sendBtn" type="submit" aria-label="Send">➤</button>
+          <button id="sendBtn" type="submit" class="btn-neon send-btn">পাঠান ➤</button>
         </form>
-        <div class="footer-note">SIYUU'S AI • Free Tier Daily Limit Protected</div>
-      </footer>
-    </div>
+      </div>
+    </main>
   </div>
 
   <script src="script.js"></script>
