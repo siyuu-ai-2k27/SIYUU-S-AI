@@ -7,12 +7,14 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body class="neon-dark">
-  <!-- ১. লগইন স্ক্রিন (লিঙ্ক ওপেন করলেই প্রথমে আসবে) -->
+  <!-- লগইন স্ক্রিন -->
   <section id="loginScreen" class="screen active login-screen">
     <div class="auth-card glass-pop">
       <div class="neon-badge">SIYUU'S AI • v2.0</div>
       <h1 class="glow-title">স্বাগতম SIYUU'S AI-তে</h1>
-      <p class="subtitle">শুরু করতে আপনার Gmail দিয়ে লগইন করুন। প্রতিটি লগইন অ্যালার্ট <b>siyam.dev.2k27@gmail.com</b>-এ পাঠানো হবে।</p>
+      <p class="subtitle">
+        শুরু করতে আপনার Gmail দিয়ে লগইন করুন। প্রতিটি লগইন অ্যালার্ট <b>siyam.dev.2k27@gmail.com</b>-এ পাঠানো হবে।
+      </p>
 
       <form id="gmailLoginForm" class="auth-form">
         <input type="text" id="loginNameInput" placeholder="আপনার নাম (যেমন: Siyam)" required />
@@ -29,7 +31,7 @@
     </div>
   </section>
 
-  <!-- ২. মূল অ্যাপ ও চ্যাট হিস্ট্রি শেল -->
+  <!-- মূল অ্যাপ -->
   <div id="appShell" class="app-shell hidden">
     <aside id="historySidebar" class="sidebar">
       <div class="sidebar-top">
@@ -42,7 +44,11 @@
 
       <div class="user-pill" id="userBadge">User</div>
 
-      <div class="history-section-title">চ্যাট হিস্ট্রি</div>
+      <div class="history-header-row">
+        <span class="history-section-title">চ্যাট হিস্ট্রি</span>
+        <button id="clearAllHistoryBtn" type="button" class="mini-danger-btn">সব মুছুন</button>
+      </div>
+
       <ul id="historyList" class="history-list"></ul>
 
       <div class="sidebar-footer">
