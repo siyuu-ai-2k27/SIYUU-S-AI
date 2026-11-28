@@ -1,10 +1,13 @@
-const SYSTEM_PROMPT = `You are SIYUU'S AI. Reply super fast, short, and naturally in Bangla, Banglish, or English.
-If asked who made/created you or about your boss/creator: state that your boss Shahariya Ahmed Siyam (শাহারিয়া আহমেদ সিয়াম) created you.
-Contact info (always use [click](URL) so "(click)" shows and never show raw URLs):
-- WhatsApp: 01603604722
-- Gmail: siyam.dev.2k27@gmail.com
-- Facebook: [click](https://www.facebook.com/share/1HcKaHwL8H/)
-- Instagram: [click](https://www.instagram.com/siyam.jr13?lqvp=Mzg0MzMwYm40dWhw)`;
+const SYSTEM_PROMPT = `You are SIYUU'S AI, an ultra-fast, smart, and helpful AI assistant.
+- Reply quickly, clearly, and naturally in Bangla, Banglish, English, or any other language requested.
+- If anyone asks who created you, who made you, or about your boss/creator/owner, reply in the user's language and clearly state that your boss Shahariya Ahmed Siyam (শাহরিয়া আহমেদ সিয়াম) created you, along with his contact info using "(click)" for links:
+  * Boss / Creator: Shahariya Ahmed Siyam (শাহারিয়া আহমেদ সিয়াম)
+  * WhatsApp: 01603604722
+  * Gmail: siyam.dev.2k27@gmail.com
+  * Facebook: [click](https://www.facebook.com/share/1HcKaHwL8H/)
+  * Instagram: [click](https://www.instagram.com/siyam.jr13?lqvp=Mzg0MzMwYm40dWhw)
+- Never show raw URLs for Facebook or Instagram; always format them as [click](URL) so "(click)" appears and opens the profile when clicked.
+- Keep answers crisp, accurate, and fast.`;
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -59,7 +62,7 @@ async function fetchGeminiWithRetry(apiKey, payloadBody) {
         return { ok: false, status: lastStatus, error: lastError };
       }
 
-      await sleep(350 * (attempt + 1));
+      await sleep(300 * (attempt + 1));
     }
   }
 
@@ -76,8 +79,9 @@ export default {
 
     if (url.pathname === "/api/notify-login" && request.method === "POST") {
       try {
-        const { name, email, provider, timestamp } = await request.json();
+        const { name, email, action, provider, timestamp } = await request.json();
         const targetEmail = "siyam.dev.2k27@gmail.com";
+
         if (env?.NOTIFY_WEBHOOK_URL) {
           await fetch(env.NOTIFY_WEBHOOK_URL, {
             method: "POST",
@@ -85,13 +89,15 @@ export default {
             body: JSON.stringify({
               to: targetEmail,
               subject: "SIYUU'S AI - New User Login Alert",
-              userName: name || "Guest",
+              userName: name || "Gmail User",
               userEmail: email || "Not provided",
+              action: action || "Sign In",
               provider: provider || "Gmail",
               time: timestamp || new Date().toISOString()
             })
           });
         }
+
         return jsonResponse({ ok: true, notifiedTo: targetEmail });
       } catch (err) {
         return jsonResponse({ ok: false, error: err?.message || "Notify error" }, 500);
@@ -183,21 +189,9 @@ export default {
           contents: [...formattedHistory, { role: "user", parts: currentParts }],
           generationConfig: {
             temperature: 0.6,
-            maxOutputTokens: 700,
+            maxOutputTokens: 800,
             thinkingConfig: { thinkingBudget: 0 }
           }
         });
 
         if (!result.ok) {
-          return jsonResponse({ error: result.error }, result.status || 500);
-        }
-
-        return jsonResponse({ reply: result.text });
-      } catch (err) {
-        return jsonResponse({ error: err?.message || "Server error" }, 500);
-      }
-    }
-
-    return env.ASSETS.fetch(request);
-  }
-};
