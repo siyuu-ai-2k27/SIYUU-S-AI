@@ -1,32 +1,131 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#090910">
-  <title>SIYUU AI</title>
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#08070d" />
+  <title>SIYUU'S AI</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="app">
-    <header>
-      <h2>✦ SIYUU AI</h2>
-      <p>Your Personal AI Assistant</p>
-    </header>
+  <!-- Login Modal / Screen -->
+  <div id="authScreen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-badge">✦ SIYUU'S AI</div>
+      <h1>Welcome to SIYUU'S AI</h1>
+      <p>Sign in to save your chat history and track your daily AI usage limit.</p>
 
-    <main id="chat">
-      <div class="welcome">
-        <h1>Hello, Siyuu!</h1>
-        <p>How can I help you today?</p>
-      </div>
-    </main>
+      <form id="loginForm" class="auth-form">
+        <label>
+          <span>Your Name</span>
+          <input id="loginName" type="text" placeholder="e.g. Siyuu" required />
+        </label>
+        <label>
+          <span>Email Address</span>
+          <input id="loginEmail" type="email" placeholder="siyuu@example.com" required />
+        </label>
+        <button type="submit" class="btn-primary">Continue to SIYUU'S AI</button>
+      </form>
 
-    <footer>
-      <input id="message" placeholder="Ask SIYUU AI anything...">
-      <button onclick="sendMessage()">➤</button>
-    </footer>
+      <button id="guestBtn" type="button" class="btn-secondary">Continue as Guest</button>
+    </div>
   </div>
+
+  <!-- Main App -->
+  <div id="appShell" class="app hidden">
+    <!-- Sidebar for Chat History -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-top">
+        <div class="brand">
+          <span class="logo-orb">✦</span>
+          <div>
+            <h2>SIYUU'S AI</h2>
+            <small id="userLabel">Guest</small>
+          </div>
+        </div>
+        <button id="closeSidebarBtn" class="icon-btn" type="button" aria-label="Close menu">✕</button>
+      </div>
+
+      <button id="newChatBtn" class="btn-primary full-width" type="button">+ New Chat</button>
+
+      <div class="history-section">
+        <div class="history-title">Chat History</div>
+        <div id="historyList" class="history-list"></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="limit-box">
+          <div class="limit-row">
+            <span>Daily Limit</span>
+            <strong id="limitText">0 / 25</strong>
+          </div>
+          <div class="limit-bar">
+            <div id="limitFill" class="limit-fill"></div>
+          </div>
+        </div>
+        <button id="logoutBtn" class="btn-secondary full-width" type="button">Switch Account / Logout</button>
+      </div>
+    </aside>
+
+    <div id="backdrop" class="backdrop hidden"></div>
+
+    <!-- Main Content -->
+    <div class="main-col">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="menuBtn" class="icon-btn" type="button" aria-label="Open history">☰</button>
+          <div>
+            <span class="title-row">SIYUU'S AI <span class="pro-pill">Multi-Lang</span></span>
+            <p class="subtitle">Problem Solver • Bangla & Global Languages</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span id="headerLimitBadge" class="limit-pill">25 left</span>
+        </div>
+      </header>
+
+      <main id="chat" class="chat-area">
+        <div id="welcomeView" class="welcome">
+          <div class="energy-core">✦</div>
+          <h1 id="welcomeHeading">Hello, Siyuu!</h1>
+          <p>Ask anything in Bangla, Banglish, English, or any language—I will help solve problems step by step.</p>
+
+          <div class="quick-grid">
+            <button class="quick-card" type="button" data-prompt="আমার একটি কোডিং বা পড়াশোনার সমস্যা ধাপে ধাপে সমাধান করে দাও।">
+              <strong>Problem Solver</strong>
+              <span>Step-by-step fixes & explanations</span>
+            </button>
+            <button class="quick-card" type="button" data-prompt="Write a clean study & project plan for me in Bangla and English.">
+              <strong>Smart Planner</strong>
+              <span>Study, coding & daily workflows</span>
+            </button>
+            <button class="quick-card" type="button" data-prompt="Translate and explain this concept clearly in simple Bangla.">
+              <strong>All Languages</strong>
+              <span>Bangla, English & global languages</span>
+            </button>
+            <button class="quick-card" type="button" data-prompt="Give me specific tips to debug a web app error fast.">
+              <strong>Specific Help</strong>
+              <span>Targeted answers without fluff</span>
+            </button>
+          </div>
+        </div>
+      </main>
+
+      <footer class="composer-wrap">
+        <form id="chatForm" class="composer">
+          <textarea
+            id="message"
+            rows="1"
+            placeholder="Message SIYUU'S AI in any language..."
+            required
+          ></textarea>
+          <button id="sendBtn" type="submit" aria-label="Send">➤</button>
+        </form>
+        <div class="footer-note">SIYUU'S AI • Free Tier Daily Limit Protected</div>
+      </footer>
+    </div>
+  </div>
+
   <script src="script.js"></script>
 </body>
 </html>
