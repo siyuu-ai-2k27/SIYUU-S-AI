@@ -33,7 +33,6 @@ export default {
 
     const url = new URL(request.url);
 
-    // লগইন নোটিফিকেশন এন্ডপয়েন্ট (env.NOTIFY_WEBHOOK_URL সেট থাকলে ইমেইল/ওয়েবহুকে পাঠাবে)
     if (url.pathname === "/api/notify-login" && request.method === "POST") {
       try {
         const { name, email, provider, timestamp } = await request.json();
@@ -48,7 +47,7 @@ export default {
               subject: "SIYUU'S AI - New User Login Alert",
               userName: name || "Guest",
               userEmail: email || "Not provided",
-              provider: provider || "Google/Gmail",
+              provider: provider || "Gmail",
               time: timestamp || new Date().toISOString()
             })
           });
@@ -60,7 +59,6 @@ export default {
       }
     }
 
-    // /api/chat এ POST রিকোয়েস্ট
     if (url.pathname === "/api/chat" && request.method === "POST") {
       try {
         const body = await request.json();
@@ -68,7 +66,7 @@ export default {
         const history = Array.isArray(body.history) ? body.history : [];
         const imageBase64 = body.imageBase64 || null;
         const imageMimeType = body.imageMimeType || "image/png";
-        const mode = body.mode || "chat"; // "chat" | "image-edit"
+        const mode = body.mode || "chat";
 
         if (!userMessage && !imageBase64) {
           return jsonResponse({ error: "Message or image is required" }, 400);
@@ -79,7 +77,6 @@ export default {
           return jsonResponse({ error: "GEMINI_API_KEY not set in Cloudflare" }, 500);
         }
 
-        // ছবি এডিট বা জেনারেট মোড
         if (mode === "image-edit" && imageBase64) {
           const promptText =
             userMessage ||
@@ -128,10 +125,8 @@ export default {
               editedMimeType
             });
           }
-          // ইমেজ মডেল না পেলে ভিশন/টেক্সট মডেলে ফলব্যাক করবে
         }
 
-        // ফাস্ট চ্যাট / ভিশন পেলোড (সর্বশেষ ৬টি মেসেজ যাতে স্পিড দ্রুত থাকে)
         const formattedHistory = history
           .filter((item) => item && typeof item.text === "string" && item.text.trim() !== "")
           .slice(-6)
