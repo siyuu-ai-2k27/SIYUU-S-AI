@@ -7,26 +7,59 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body class="neon-dark">
-  <!-- লগইন স্ক্রিন -->
+  <!-- সাধারণ ওয়েবসাইটের মতো Gmail + Password লগইন ও সাইন-আপ স্ক্রিন -->
   <section id="loginScreen" class="screen active login-screen">
     <div class="auth-card glass-pop">
-      <div class="neon-badge">SIYUU'S AI • v2.0</div>
-      <h1 class="glow-title">স্বাগতম SIYUU'S AI-তে</h1>
+      <div class="neon-badge">SIYUU'S AI • v3.0</div>
+      <h1 class="glow-title">SIYUU'S AI</h1>
       <p class="subtitle">
-        শুরু করতে আপনার Gmail দিয়ে লগইন করুন। প্রতিটি লগইন অ্যালার্ট <b>siyam.dev.2k27@gmail.com</b>-এ পাঠানো হবে।
+        আপনার Gmail ও Password দিয়ে লগইন করুন। প্রতিটি লগইন অ্যালার্ট <b>siyam.dev.2k27@gmail.com</b>-এ পাঠানো হবে।
       </p>
 
+      <!-- Sign In ও Sign Up ট্যাব -->
+      <div class="auth-tabs">
+        <button type="button" id="tabSignIn" class="auth-tab active">Sign In (Login)</button>
+        <button type="button" id="tabSignUp" class="auth-tab">Create Account</button>
+      </div>
+
       <form id="gmailLoginForm" class="auth-form">
-        <input type="text" id="loginNameInput" placeholder="আপনার নাম (যেমন: Siyam)" required />
-        <input type="email" id="loginEmailInput" placeholder="আপনার Gmail (example@gmail.com)" required />
-        <button type="submit" class="btn-neon primary-btn">
-          <span>Gmail দিয়ে লগইন করুন</span>
+        <div id="nameFieldWrap" class="hidden">
+          <input type="text" id="loginNameInput" placeholder="আপনার পূর্ণ নাম (যেমন: Shahariya Ahmed Siyam)" />
+        </div>
+
+        <input
+          type="email"
+          id="loginEmailInput"
+          placeholder="আপনার Gmail (example@gmail.com)"
+          required
+        />
+
+        <div class="password-box">
+          <input
+            type="password"
+            id="loginPasswordInput"
+            placeholder="আপনার Password লিখুন"
+            required
+          />
+          <button type="button" id="togglePassBtn" class="eye-btn" title="Password দেখুন/লুকান">👁️</button>
+        </div>
+
+        <div class="auth-meta-row">
+          <label class="remember-check">
+            <input type="checkbox" id="rememberMeCheckbox" checked />
+            <span>লগইন মনে রাখুন</span>
+          </label>
+          <span class="auth-hint" id="authModeHint">Gmail লগইন মোড</span>
+        </div>
+
+        <button type="submit" id="authSubmitBtn" class="btn-neon primary-btn">
+          <span>Sign In</span>
         </button>
       </form>
 
       <div class="divider"><span>অথবা</span></div>
       <button id="quickGuestBtn" type="button" class="btn-ghost">
-        দ্রুত গেস্ট হিসেবে লগইন করুন
+        Quick Demo Login (Guest)
       </button>
     </div>
   </section>
