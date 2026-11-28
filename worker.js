@@ -1,4 +1,4 @@
-import config from "./config.json";
+const EMBEDDED_GEMINI_KEY = "AQ.Ab8RN6LPOz5AkfFTWXPm8ZMNFMgI5yEMLpo3ICH2MXfIcFP-gQ";
 
 const SYSTEM_PROMPT = `You are SIYUU'S AI, an intelligent, helpful, and problem-solving AI assistant.
 - Understand and reply fluently in the user's language, including standard Bangla, Banglish (Bengali written in Latin script), English, and any other global language requested.
@@ -9,7 +9,6 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // /api/chat এ POST রিকোয়েস্ট এলে Gemini API কল করবে
     if (url.pathname === "/api/chat" && request.method === "POST") {
       try {
         const body = await request.json();
@@ -23,11 +22,11 @@ export default {
           });
         }
 
-        const apiKey = (env?.GEMINI_API_KEY || config?.GEMINI_API_KEY || "").trim();
+        const apiKey = (env?.GEMINI_API_KEY || EMBEDDED_GEMINI_KEY || "").trim();
 
         if (!apiKey || apiKey === "YOUR_ACTUAL_KEY_HERE") {
           return new Response(
-            JSON.stringify({ error: "GEMINI_API_KEY is missing in config.json and Cloudflare" }),
+            JSON.stringify({ error: "API key is not configured" }),
             {
               status: 500,
               headers: { "Content-Type": "application/json" }
@@ -94,7 +93,6 @@ export default {
       }
     }
 
-    // বাকি সব রিকোয়েস্ট (index.html, script.js, style.css) Cloudflare assets থেকে সার্ভ হবে
     return env.ASSETS.fetch(request);
   }
 };
